@@ -1,0 +1,43 @@
+{
+  "name": "warm-check",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx scripts/dev.ts",
+    "dev:offline": "tsx scripts/dev.ts --offline",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/bedrock-sdk": "1.4.0",
+    "@anthropic-ai/sdk": "1.22.0",
+    "@aws-sdk/client-dynamodb": "3.1193.0",
+    "@aws-sdk/client-ses": "3.1193.0",
+    "@aws-sdk/lib-dynamodb": "3.1193.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^22",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "^19",
+    "dynalite": "4.0.0",
+    "esbuild": "0.28.2",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "classic-level@3.0.0": true
+  }
+}

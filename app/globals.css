@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+/* Warm Check
+   Frost   #EAF1F6  page
+   Night   #16263A  ink, outlines, the dark window
+   Lamp    #FFC94D  the lit window, the one button
+   Snow    #FFFFFF  surfaces
+   Ember   #B93822  a missed check-in
+   Slate   #4F6072  secondary text
+   Type: Atkinson Hyperlegible, drawn for readers with low vision. */
+
+@theme {
+  --color-frost: #eaf1f6;
+  --color-night: #16263a;
+  --color-night-hover: #24405f;
+  --color-lamp: #ffc94d;
+  --color-lamp-soft: #fff3cc;
+  --color-snow: #ffffff;
+  --color-ember: #b93822;
+  --color-ember-soft: #fbe9e5;
+  --color-slate: #4f6072;
+  --color-line: #c3d1dc;
+  --color-glass-dark: #22384f;
+  --color-warm: #fff6dd;
+
+  /* The original layout switches to one column at 760px and below. */
+  --breakpoint-wide: 761px;
+}
+
+@theme inline {
+  --font-sans: var(--font-atkinson), "Atkinson Hyperlegible", Verdana, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--color-frost);
+    color: var(--color-night);
+    font-size: 1.125rem;
+    line-height: 1.5;
+    transition: background-color 0.8s ease;
+  }
+
+  /* The older person's page turns warm once they have checked in. */
+  body.is-warm {
+    background: var(--color-warm);
+  }
+
+  h1 {
+    font-size: clamp(2rem, 5.2vw, 3rem);
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    font-weight: 700;
+  }
+
+  h2 {
+    font-size: 1.375rem;
+    line-height: 1.25;
+    font-weight: 700;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-night);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+}
+
+/* ---------- the window: the one signature element ---------- */
+
+.window {
+  position: relative;
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.window::before {
+  content: "";
+  position: absolute;
+  inset: -22% -30% -8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 201, 77, 0.55), rgba(255, 201, 77, 0));
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.window svg { position: relative; display: block; width: 100%; height: auto; }
+
+.w-frame, .w-sill { fill: var(--color-snow); stroke: var(--color-night); stroke-width: 5; stroke-linejoin: round; }
+.w-glass { fill: var(--color-glass-dark); transition: fill 0.6s ease; }
+.w-bars { fill: none; stroke: var(--color-night); stroke-width: 5; }
+.w-frost { fill: #dce8f1; opacity: 0.75; transition: opacity 0.6s ease; }
+.w-lamp-shade { fill: #33506c; stroke: none; transition: fill 0.6s ease; }
+.w-lamp-stand { fill: #33506c; transition: fill 0.6s ease; }
+.w-snow { fill: var(--color-snow); stroke: var(--color-night); stroke-width: 4; stroke-linejoin: round; }
+
+.window.is-lit::before { opacity: 1; }
+.window.is-lit .w-glass { fill: var(--color-lamp); }
+.window.is-lit .w-frost { opacity: 0; }
+.window.is-lit .w-lamp-shade { fill: #fffbea; }
+.window.is-lit .w-lamp-stand { fill: var(--color-night); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}

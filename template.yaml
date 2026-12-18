@@ -1,0 +1,129 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Warm Check - a daily winter check-in for someone who lives alone.
+
+Parameters:
+  SenderEmail:
+    Type: String
+    Description: >-
+      An email address you have verified in Amazon SES in this region. Alerts are sent from it.
+      While your account is in the SES sandbox, every recipient must be verified too.
+  BedrockModelId:
+    Type: String
+    Default: anthropic.claude-opus-5-5
+    Description: >-
+      The Claude model on Amazon Bedrock that writes the daily note. If your account doesn't
+      have access to the default, use one that is open to all accounts, such as
+      anthropic.claude-opus-4-8.
+  WebAdapterLayerArn:
+    Type: String
+    Default: ""
+    Description: >-
+      The AWS Lambda Web Adapter layer that lets the Next.js server run on Lambda. Leave empty
+      for LambdaAdapterLayerX86 version 30 in the stack's region, or give a full layer ARN to
+      use another version.
+
+Conditions:
+  UseDefaultWebAdapter: !Equals [!Ref WebAdapterLayerArn, ""]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [x86_64]
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref Table
+        SENDER_EMAIL: !Ref SenderEmail
+
+Resources:
+  # Circles, secret-link lookups and one record per person per day.
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  # The Next.js app: the three pages and the JSON API behind one HTTP API.
+  # The Lambda Web Adapter layer starts run.sh (node server.js) and forwards
+  # each request to it on port 8080. Built by the Makefile (build-ApiFunction).
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      CodeUri: .
+      Handler: run.sh
+      MemorySize: 1024
+      Timeout: 20
+      Layers:
+        # Version 30 is the x86_64 layer named in the awslabs/aws-lambda-web-adapter
+        # README (main branch, read on 2026-12-18).
+        - !If
+          - UseDefaultWebAdapter
+          - !Sub arn:aws:lambda:${AWS::Region}:753240598075:layer:LambdaAdapterLayerX86:30
+          - !Ref WebAdapterLayerArn
+      Environment:
+        Variables:
+          AWS_LAMBDA_EXEC_WRAPPER: /opt/bootstrap
+          PORT: "8080"
+          AWS_LWA_READINESS_CHECK_PATH: /
+          NODE_ENV: production
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: "*"
+      Events:
+        Web:
+          Type: HttpApi # no path or method: every request goes to this function
+
+  # Runs every minute: missed check-ins, the daily note, cold-day emails.
+  # lambda/tick.ts is bundled by esbuild into one file, tick.js.
+  TickFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - lambda/tick.ts
+        Target: es2022
+        Format: cjs
+        Minify: true
+        Sourcemap: true
+    Properties:
+      CodeUri: .
+      Handler: tick.handler
+      MemorySize: 256
+      Timeout: 120
+      Environment:
+        Variables:
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          NODE_OPTIONS: --enable-source-maps
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: "*"
+            - Effect: Allow
+              Action: bedrock-mantle:CreateInference
+              Resource: "*"
+      Events:
+        EveryMinute:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(1 minute)
+            Description: Warm Check - look for missed check-ins and write today's notes.
+
+Outputs:
+  AppUrl:
+    Description: Open this to set up a check-in.
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"
